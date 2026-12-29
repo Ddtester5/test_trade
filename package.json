@@ -1,0 +1,35 @@
+{
+  "name": "test_trade",
+  "version": "1.0.0",
+  "description": "Разработать модульного торгового бота на **TypeScript (Node.js)** без использования баз данных (расчёт в памяти «на лету» раз в 5 минут получаем всю информацию заново).",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thyt58291-hue/test_trade.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/thyt58291-hue/test_trade/issues"
+  },
+  "homepage": "https://github.com/thyt58291-hue/test_trade#readme",
+  "dependencies": {
+    "@nktkas/hyperliquid": "^0.33.3",
+    "dotenv": "^18.0.10",
+    "luxon": "^3.7.2",
+    "viem": "^2.58.16"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

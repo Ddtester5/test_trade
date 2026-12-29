@@ -1,0 +1,114 @@
+//@version=5
+strategy("Nasdaq Intraday Trend (WiseQuant Viewer Strategy)", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.cash_per_contract, commission_value=2.0)
+
+// --- Настройки параметров ---
+maLen        = input.int(16, "Период скользящей средней")
+breakoutLen  = input.int(8, "Период пробоя (свечей)")
+erLen        = input.int(20, "Период Efficiency Ratio")
+erThresh     = input.float(0.40, "Порог Efficiency Ratio", step=0.05)
+noiseDays    = input.int(10, "Сессий для Noise Band")
+atrLen       = input.int(14, "Период ATR")
+slMult       = input.float(2.0, "Множитель начального стопа (ATR)", step=0.1)
+useTrail     = input.bool(false, "Использовать трейлинг-стоп (false = +270R в тесте)")
+trailMult    = input.float(3.5, "Множитель трейлинг-стопа (ATR)", step=0.1)
+
+// --- 1. Скользящая средняя ---
+ma = ta.sma(close, maLen)
+maRising  = ma > ma[1]
+maFalling = ma < ma[1]
+
+// --- 2. Пробой экстремумов за N свечей ---
+highestHigh = ta.highest(high[1], breakoutLen)
+lowestLow   = ta.lowest(low[1], breakoutLen)
+
+// --- 3. Коэффициент эффективности (Efficiency Ratio) ---
+change     = math.abs(close - close[erLen])
+volatility = math.sum(math.abs(close - close[1]), erLen)
+er         = volatility != 0 ? change / volatility : 0.0
+
+// --- 4. Шумовая полоса (Noise Band по Zarattini et al.) ---
+// Расчет среднего абсолютного отклонения от открытия регулярной сессии (09:30 NY)
+isRegSession = not na(time(timeframe.period, "0930-1600", "America/New_York"))
+newDay       = ta.change(time("D", "America/New_York")) != 0
+
+var float sessionOpen = na
+if isRegSession and (na(sessionOpen) or not isRegSession[1] or newDay)
+    sessionOpen := open
+
+// Храним историю отклонений для каждого 5-минутного слота дня (78 баров в регулярной сессии)
+var int barIdxInSession = 0
+if isRegSession
+    if not isRegSession[1] or newDay
+        barIdxInSession := 0
+    else
+        barIdxInSession += 1
+
+var matrix<float> movesMatrix = matrix.new<float>(80, noiseDays, na)
+var array<int> colPointer     = array.new_int(80, 0)
+
+float avgNoise = na
+if isRegSession and barIdxInSession < 80 and not na(sessionOpen)
+    // Считаем среднее по прошлым сессиям до записи текущего бара
+    float sumMoves = 0.0
+    int countMoves = 0
+    for d = 0 to noiseDays - 1
+        float val = matrix.get(movesMatrix, barIdxInSession, d)
+        if not na(val)
+            sumMoves += val
+            countMoves += 1
+    if countMoves >= 10
+        avgNoise := sumMoves / countMoves
+
+    // Записываем текущее отклонение в матрицу для будущих дней
+    float currMove = math.abs(close - sessionOpen)
+    int ptr = array.get(colPointer, barIdxInSession)
+    matrix.set(movesMatrix, barIdxInSession, ptr, currMove)
+    array.set(colPointer, barIdxInSession, (ptr + 1) % noiseDays)
+
+upperNoiseBand = sessionOpen + avgNoise
+lowerNoiseBand = sessionOpen - avgNoise
+
+// --- 5. Временные фильтры (время Нью-Йорка) ---
+inEntryWindow = not na(time(timeframe.period, "0940-1500", "America/New_York"))
+forceClose    = not na(time(timeframe.period, "1555-1600", "America/New_York"))
+
+// --- Условия входа ---
+longCond  = inEntryWindow and not na(avgNoise) and close > ma and maRising and close > highestHigh and er > erThresh and close > upperNoiseBand
+shortCond = inEntryWindow and not na(avgNoise) and close < ma and maFalling and close < lowestLow and er > erThresh and close < lowerNoiseBand
+
+// --- Управление позицией и выходы ---
+atr = ta.atr(atrLen)
+var float stopPrice   = na
+var float highestSeen = na
+var float lowestSeen  = na
+
+if strategy.position_size == 0
+    if longCond
+        strategy.entry("Long", strategy.long)
+        stopPrice   := close - slMult * atr
+        highestSeen := high
+    else if shortCond
+        strategy.entry("Short", strategy.short)
+        stopPrice   := close + slMult * atr
+        lowestSeen  := low
+
+if strategy.position_size > 0
+    highestSeen := math.max(highestSeen, high)
+    if useTrail
+        stopPrice := math.max(stopPrice, highestSeen - trailMult * atr)
+    strategy.exit("Exit Long", "Long", stop=stopPrice)
+
+if strategy.position_size < 0
+    lowestSeen := math.min(lowestSeen, low)
+    if useTrail
+        stopPrice := math.min(stopPrice, lowestSeen + trailMult * atr)
+    strategy.exit("Exit Short", "Short", stop=stopPrice)
+
+if forceClose and strategy.position_size != 0
+    strategy.close_all("15:55 EOD Flat")
+
+// --- Отрисовка на графике ---
+plot(ma, "SMA 16", color=color.blue)
+plot(isRegSession ? upperNoiseBand : na, "Upper Noise Band", color=color.new(color.orange, 40), style=plot.style_linebr)
+plot(isRegSession ? lowerNoiseBand : na, "Lower Noise Band", color=color.new(color.orange, 40), style=plot.style_linebr)
+plot(strategy.position_size != 0 ? stopPrice : na, "Stop Loss", color=color.red, style=plot.style_linebr, linewidth=2)
