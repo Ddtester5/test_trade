@@ -29,20 +29,6 @@ export interface TradeSignal {
   timestampMs: number;
 }
 
-export interface BotState {
-  tradingDateNY: string; // YYYY-MM-DD
-  tradesToday: Record<string, number>; // hlCoin -> count
-  activePositions: Record<
-    string,
-    {
-      side: Side;
-      entryPrice: number;
-      stopPrice: number;
-      size: number;
-    }
-  >;
-}
-
 export interface IStrategy {
   name: string;
   evaluate(asset: AssetConfig, candles: Candle[]): TradeSignal | null;

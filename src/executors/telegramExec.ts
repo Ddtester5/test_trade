@@ -2,21 +2,30 @@ import { CONFIG } from "../config.js";
 import { IExecutor, TradeSignal } from "../types.js";
 import { nowNY } from "../utils/time.js";
 
-async function sendTelegramMessage(text: string): Promise<void> {
-  const url = `https://telegram.org${CONFIG.tgBotToken}/sendMessage`;
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: CONFIG.tgChatId,
-      text,
-      parse_mode: "HTML",
-    }),
-  });
+export async function sendTelegramMessage(text: string): Promise<void> {
+  const url = `https://api.telegram.org/bot${CONFIG.tgBotToken}/sendMessage`;
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    console.error(`[TG] Ошибка отправки сообщения: ${resp.status} ${errText}`);
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        chat_id: CONFIG.tgChatId,
+        text,
+        parse_mode: "HTML",
+      }),
+    });
+
+    const result = await resp.json();
+
+    if (!resp.ok || !result.ok) {
+      console.error("[TG] Ошибка отправки:", result);
+      return;
+    }
+  } catch (error) {
+    console.error("[TG] Ошибка соединения:", error);
   }
 }
 

@@ -17,7 +17,6 @@ export const CONFIG = {
   riskPct: Number(process.env.RISK_PCT || "0.5") / 100, // 0.005 = 0.5%
   hashHedgeBalance: Number(process.env.HASH_HEDGE_BALANCE || "10000"),
   hashHedgeMaxLeverage: 5,
-  maxTradesPerDay: Number(process.env.MAX_TRADES_PER_DAY || "2"),
   maxSpreadPct: 0.05, // 0.05% фильтр спреда
 
   // Параметры стратегии [0.1.3]
@@ -25,8 +24,8 @@ export const CONFIG = {
     maLen: 16,
     breakoutLen: 8,
     erLen: 20,
-    erThreshold: 0.40,
-    noiseLookbackDays: 14,
+    erThreshold: 0.4,
+    noiseLookbackDays: 10,
     atrLen: 14,
     slAtrMult: 2.0,
   },
