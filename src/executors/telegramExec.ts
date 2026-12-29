@@ -3,7 +3,7 @@ import { IExecutor, TradeSignal } from "../types.js";
 import { nowNY } from "../utils/time.js";
 
 async function sendTelegramMessage(text: string): Promise<void> {
-  const url = `https://telegram.org{CONFIG.tgBotToken}/sendMessage`;
+  const url = `https://telegram.org${CONFIG.tgBotToken}/sendMessage`;
   const resp = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
