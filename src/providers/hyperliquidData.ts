@@ -106,11 +106,22 @@ export async function fetchBookSpread(coin: string): Promise<{
  * Получение доступного баланса USDC на основном счёте (включая HIP-3 margin)
  */
 export async function fetchAccountBalance(dex: string): Promise<number> {
-  const state = await infoClient.clearinghouseState({
+  // 1. Проверяем баланс перп-клиринга
+  const perpState = await infoClient.clearinghouseState({
     user: CONFIG.hlMainAddress,
     dex,
   });
-  return Number(state.marginSummary.accountValue);
+  const perpBalance = Number(perpState.marginSummary.accountValue) || 0;
+  if (perpBalance > 0) return perpBalance;
+
+  // 2. Для Unified Account (единого счёта) читаем доступный USDC из spotClearinghouseState
+  const spotState = await infoClient.spotClearinghouseState({
+    user: CONFIG.hlMainAddress,
+  });
+  const usdcEntry = spotState.balances.find((b) => b.coin === "USDC");
+  if (!usdcEntry) return 0;
+
+  return Math.max(0, Number(usdcEntry.total) - Number(usdcEntry.hold));
 }
 
 /**

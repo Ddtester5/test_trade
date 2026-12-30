@@ -2,30 +2,39 @@ import { CONFIG } from "../config.js";
 import { IExecutor, TradeSignal } from "../types.js";
 import { nowNY } from "../utils/time.js";
 
-export async function sendTelegramMessage(text: string): Promise<void> {
+export async function sendTelegramMessage(
+  text: string,
+  retries = 3,
+): Promise<void> {
   const url = `https://api.telegram.org/bot${CONFIG.tgBotToken}/sendMessage`;
 
-  try {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        chat_id: CONFIG.tgChatId,
-        text,
-        parse_mode: "HTML",
-      }),
-    });
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: CONFIG.tgChatId,
+          text,
+          parse_mode: "HTML",
+        }),
+      });
 
-    const result = await resp.json();
-
-    if (!resp.ok || !result.ok) {
-      console.error("[TG] Ошибка отправки:", result);
+      if (!resp.ok) {
+        const errText = await resp.text();
+        console.error(`[TG] Ошибка API (${resp.status}): ${errText}`);
+        return;
+      }
       return;
+    } catch (err) {
+      console.warn(
+        `[TG] Попытка ${attempt}/${retries} не удалась (ECONNRESET):`,
+        err,
+      );
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
     }
-  } catch (error) {
-    console.error("[TG] Ошибка соединения:", error);
   }
 }
 
@@ -38,7 +47,7 @@ export class TelegramExecutor implements IExecutor {
 
     // Расчёт объёма сделки для Hash Hedge (депозит из .env, риск 0.5%, макс. плечо 1:5)
     const deposit = CONFIG.hashHedgeBalance;
-    const riskUsd = deposit * CONFIG.riskPct;
+    const riskUsd = deposit * CONFIG.hhRiskPct;
     const stopRatio = stopDistancePct / 100;
 
     // Номинальный объём по риску и ограничение по максимальному плечу 1:5

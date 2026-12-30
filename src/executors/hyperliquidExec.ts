@@ -56,19 +56,40 @@ export class HyperliquidExecutor implements IExecutor {
 
     // 3. Расчёт размера позиции по риску 0.5% от капитала
     const balance = await fetchAccountBalance(asset.dex);
-    const riskUsd = balance * CONFIG.riskPct;
+    if (balance <= 0) {
+      console.warn(
+        `[HL] Нулевой баланс ($${balance}) для ${asset.hlCoin}, пропуск.`,
+      );
+      return;
+    }
+
+    const riskUsd = balance * CONFIG.hlRiskPct;
     const stopDistance = Math.abs(signal.entryPrice - stopPrice);
-    const rawSize = riskUsd / stopDistance;
+    let rawSize = riskUsd / stopDistance;
+
+    // Биржа Hyperliquid отклоняет ордера дешевле $10 -> подтягиваем до $10.5
+    const minNotionalUsd = 10.5;
+    if (rawSize * signal.entryPrice < minNotionalUsd) {
+      rawSize = minNotionalUsd / signal.entryPrice;
+      console.log(
+        `[HL] Объём скорректирован до минимума биржи $${minNotionalUsd} (size=${rawSize.toFixed(5)})`,
+      );
+    }
 
     const meta = await getHip3AssetMeta(asset.hlCoin, asset.dex);
     const sizeStr = formatHlSize(rawSize, meta.szDecimals);
+
     if (Number(sizeStr) <= 0) {
       console.warn(
         `[HL] Слишком малый размер позиции (${rawSize}) для баланса $${balance}`,
       );
       return;
     }
-
+    await exchangeClient.updateLeverage({
+      asset: meta.assetIndex,
+      isCross: true,
+      leverage: 10,
+    });
     const isBuy = side === "LONG";
     // Агрессивная лимитная цена (IOC) для гарантированного рыночного исполнения
     const execPrice = isBuy ? book.bestAsk * 1.003 : book.bestBid * 0.997;
