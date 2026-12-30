@@ -14,7 +14,8 @@ export const CONFIG = {
   hlMainAddress: reqEnv("HL_MAIN_ADDRESS") as `0x${string}`,
   tgBotToken: reqEnv("TG_BOT_TOKEN"),
   tgChatId: reqEnv("TG_CHAT_ID"),
-  riskPct: Number(process.env.RISK_PCT || "0.5") / 100, // 0.005 = 0.5%
+  hlRiskPct: Number(process.env.HL_RISK_PCT || "2.0") / 100, // 0.02 = 2%
+  hhRiskPct: Number(process.env.HH_RISK_PCT || "0.5") / 100, // 0.005 = 0.5%
   hashHedgeBalance: Number(process.env.HASH_HEDGE_BALANCE || "10000"),
   hashHedgeMaxLeverage: 5,
   maxSpreadPct: 0.05, // 0.05% фильтр спреда
